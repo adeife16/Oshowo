@@ -1,0 +1,1734 @@
+--
+-- PostgreSQL database dump
+--
+
+-- Dumped from database version 14.18 (Ubuntu 14.18-0ubuntu0.22.04.1)
+-- Dumped by pg_dump version 14.18 (Ubuntu 14.18-0ubuntu0.22.04.1)
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+SET default_table_access_method = heap;
+
+--
+-- Name: activity_logs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.activity_logs (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    store_id uuid,
+    user_id uuid,
+    device_id uuid,
+    action text NOT NULL,
+    metadata jsonb,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
+);
+
+
+--
+-- Name: countries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.countries (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    name text NOT NULL,
+    code text NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
+);
+
+
+--
+-- Name: currencies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.currencies (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    name text NOT NULL,
+    code text NOT NULL,
+    symbol text,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
+);
+
+
+--
+-- Name: devices; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.devices (
+    id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    name text,
+    platform text NOT NULL,
+    device_identifier text NOT NULL,
+    last_sync_at timestamp with time zone,
+    is_active boolean DEFAULT true,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    revoked_at timestamp with time zone
+);
+
+
+--
+-- Name: files; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.files (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    store_id uuid,
+    file_type text NOT NULL,
+    file_url text NOT NULL,
+    file_size numeric(12,2),
+    file_name text,
+    uploaded_by uuid,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT files_file_type_check CHECK ((file_type = ANY (ARRAY['product_image'::text, 'receipt'::text, 'store_logo'::text])))
+);
+
+
+--
+-- Name: inventory; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.inventory (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    store_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    quantity integer NOT NULL,
+    restock_threshold integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    meta_data jsonb DEFAULT '{}'::jsonb
+);
+
+
+--
+-- Name: inventory_logs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.inventory_logs (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    inventory_id uuid NOT NULL,
+    transaction_id uuid NOT NULL,
+    transaction_type character varying NOT NULL,
+    quantity_change integer NOT NULL,
+    reason character varying,
+    user_id uuid,
+    device_id uuid,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    meta_data jsonb DEFAULT '{}'::jsonb
+);
+
+
+--
+-- Name: permissions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.permissions (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    name character varying(255) NOT NULL,
+    description character varying(255),
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: pgmigrations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pgmigrations (
+    id integer NOT NULL,
+    name character varying(255) NOT NULL,
+    run_on timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: pgmigrations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.pgmigrations_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: pgmigrations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.pgmigrations_id_seq OWNED BY public.pgmigrations.id;
+
+
+--
+-- Name: product_categories; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_categories (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    store_id uuid NOT NULL,
+    name text NOT NULL,
+    description text,
+    is_active boolean DEFAULT true,
+    parent_id uuid,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
+);
+
+
+--
+-- Name: product_category_links; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_category_links (
+    product_id uuid NOT NULL,
+    category_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
+);
+
+
+--
+-- Name: products; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.products (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    store_id uuid NOT NULL,
+    name text NOT NULL,
+    description text,
+    sku text,
+    selling_price numeric(12,2) NOT NULL,
+    cost_price numeric(12,2) DEFAULT 0,
+    tax_percentage numeric(5,2) DEFAULT 0,
+    image_url text,
+    barcode text,
+    track_quantity boolean DEFAULT true,
+    is_active boolean DEFAULT true,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
+);
+
+
+--
+-- Name: role_permissions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.role_permissions (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    role_id uuid NOT NULL,
+    permission_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: roles; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.roles (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    name character varying(255) NOT NULL,
+    description character varying(255),
+    store_id uuid,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: store_users; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.store_users (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    user_id uuid NOT NULL,
+    store_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
+);
+
+
+--
+-- Name: stores; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.stores (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    name text NOT NULL,
+    address text,
+    logo_url text,
+    country_id uuid,
+    city text,
+    currency_id uuid,
+    status text DEFAULT 'active'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT stores_status_check CHECK ((status = ANY (ARRAY['active'::text, 'suspended'::text])))
+);
+
+
+--
+-- Name: sync_logs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.sync_logs (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    sync_id text NOT NULL,
+    device_id uuid,
+    agent_id uuid,
+    payload jsonb,
+    status text NOT NULL,
+    response jsonb,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT sync_logs_status_check CHECK ((status = ANY (ARRAY['received'::text, 'processing'::text, 'error'::text, 'success'::text])))
+);
+
+
+--
+-- Name: tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tokens (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    user_id uuid NOT NULL,
+    token text NOT NULL,
+    type text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
+);
+
+
+--
+-- Name: transaction_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.transaction_items (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    transaction_id uuid NOT NULL,
+    product_id uuid,
+    quantity integer,
+    unit_price numeric(12,2),
+    discount numeric(12,2),
+    total_amount numeric(12,2),
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
+);
+
+
+--
+-- Name: transactions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.transactions (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    store_id uuid NOT NULL,
+    device_id uuid,
+    agent_id uuid,
+    total_amount numeric(12,2),
+    discount numeric(12,2),
+    tax_amount numeric(12,2),
+    payment_method text,
+    customer_name text,
+    note text,
+    status text NOT NULL,
+    synced_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT transactions_status_check CHECK ((status = ANY (ARRAY['completed'::text, 'cancelled'::text, 'refunded'::text])))
+);
+
+
+--
+-- Name: user_permissions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_permissions (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    user_id uuid NOT NULL,
+    permission_id uuid NOT NULL,
+    status text NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT user_permissions_status_check CHECK ((status = ANY (ARRAY['grant'::text, 'revoke'::text])))
+);
+
+
+--
+-- Name: user_roles; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_roles (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    user_id uuid NOT NULL,
+    role_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: users; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.users (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    full_name text NOT NULL,
+    email text NOT NULL,
+    phone_number text,
+    password_hash text NOT NULL,
+    profile_picture text,
+    status text DEFAULT 'pending'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT users_status_check CHECK ((status = ANY (ARRAY['active'::text, 'suspended'::text, 'pending'::text])))
+);
+
+
+--
+-- Name: pgmigrations id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pgmigrations ALTER COLUMN id SET DEFAULT nextval('public.pgmigrations_id_seq'::regclass);
+
+
+--
+-- Data for Name: activity_logs; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.activity_logs (id, store_id, user_id, device_id, action, metadata, created_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: countries; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.countries (id, name, code, created_at, updated_at) FROM stdin;
+9c86a157-b69e-4692-bb2f-cae6e500e9d6	Afghanistan	AF	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+2fb9dba7-6576-480c-968b-27d9d36b1d7b	Albania	AL	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+12502969-068b-4bea-9b49-75ec5acc485c	Algeria	DZ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+a7bfde6a-48d6-4b79-b13f-3ae0408403d6	Andorra	AD	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+7fb5a47d-634e-4b48-864b-1df2b4b6f0ea	Angola	AO	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b8ca0875-7101-4dd4-9a14-234e5c55ff6b	Antigua and Barbuda	AG	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+6801f47f-f23e-479c-af21-6b1311c7418c	Argentina	AR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b7dc5d8b-b6eb-49e0-9659-fdf2e4f4dc67	Armenia	AM	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+0af876dc-e0ce-4742-8a2b-9019efda50b4	Australia	AU	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b6652a7c-bdad-4db6-a5c0-e9ce82fb48e2	Austria	AT	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+2dbd2cb3-562b-4591-ace9-0601269a988d	Azerbaijan	AZ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+089d45b9-d521-4718-a371-178baf7c8459	Bahamas	BS	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+05a890da-f1d6-45d7-adc2-3a71de403ee8	Bahrain	BH	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+a4ac3f39-02be-474e-b86b-c8a25e1f43eb	Bangladesh	BD	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+29030676-03b2-4a61-92e1-9deeb5560554	Barbados	BB	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+2b130b93-2f37-4409-bb83-a7255c20aaaf	Belarus	BY	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+8ffb3370-9245-4df5-962f-7edf314b2c74	Belgium	BE	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+e5284717-b4e9-42a3-8b05-5a315c2bffe7	Belize	BZ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+5ab17ffb-fa2c-4930-b3db-a6d961dbdd97	Benin	BJ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+a0094799-ba18-4ee9-a8b4-d4727fe4184c	Bhutan	BT	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+45e783d6-91d4-4622-be19-40fa191a189f	Bolivia	BO	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+986d81ec-15a9-4cc7-8881-3725382ba743	Bosnia and Herzegovina	BA	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+1b7756f5-ea63-4304-b5e8-2b4702c90d27	Botswana	BW	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+2c024ec0-5854-4f9c-9d71-a0aebff9624a	Brazil	BR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+9c4dbe4e-2834-4490-b2be-af2d47580fa2	Brunei	BN	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+3062505b-ede0-46a9-b4b8-6a4b9bab055d	Bulgaria	BG	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b526c6f0-ae91-4896-9396-914fe50ab76d	Burkina Faso	BF	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b486103a-23b6-4a37-ac10-0ce82af3dba5	Burundi	BI	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+23f294a4-295d-44d6-88f4-83a8f67cdf9d	Cabo Verde	CV	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+62109652-b2cc-433e-96ec-a016742cfe80	Cambodia	KH	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+40c3b464-d23a-4721-9def-79a6fde280d0	Cameroon	CM	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+4a6a1989-44c1-4abf-a2cb-570dae183bf1	Canada	CA	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+6a8453cc-d7fb-4d57-bf92-60139a9abc63	Central African Republic	CF	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+755fcb7a-bc78-4daf-98cd-18bd3da7ac61	Chad	TD	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+fc6ac633-1f28-4c28-a292-0fa9ba88d6ea	Chile	CL	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+2665fc64-67ae-496b-8ba3-9452fa5ea7f4	China	CN	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+dd165890-9c69-4659-8603-7c61861324b5	Colombia	CO	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+0ca858ab-2069-41c4-b724-c5fe764f96ae	Comoros	KM	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+32ff0abb-a4cb-4c9a-bd4e-ef8b6f96bc16	Congo	CG	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+2f931c32-5d37-40b6-a824-55ed2753c0d7	Costa Rica	CR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+4ba303dc-c862-4c35-9d77-642d41f62885	Croatia	HR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+25a7efb9-c7d7-4a30-a02f-d05acf5eba2a	Cuba	CU	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+c3d6db00-a730-4089-bb25-abe4e111b0b0	Cyprus	CY	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+f44e25bd-91e1-48ed-9cc5-c4c3a5256af5	Czech Republic	CZ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+9754704a-f6b7-4cd5-898a-8737edbaf194	Denmark	DK	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b51b03f9-d586-406b-8bc2-0ee20aefa532	Djibouti	DJ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+a6e2cd9d-aa6f-4b3d-b942-094c1cfd5cda	Dominica	DM	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+c9dac2e0-db78-436b-9393-abb3e2b09be3	Dominican Republic	DO	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+25b9a832-f6fc-49ca-88d7-6d10551f61be	Ecuador	EC	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+cab8a1ea-1106-4dbf-b786-1242a3ccc88b	Egypt	EG	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+2a6a930a-946a-4219-8247-7f99afa01b10	El Salvador	SV	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+f9b98bde-d4a2-4737-8d11-6016a99a8b17	Equatorial Guinea	GQ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+7ed709c7-80f2-486b-9027-acaaf66ad6a9	Eritrea	ER	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+ef956367-b4f8-4135-8e56-9352eea399ad	Estonia	EE	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+67007403-fb7a-43d6-baf0-0482ab3ff811	Eswatini	SZ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+39da2232-783d-4992-b250-6e3589df15f3	Ethiopia	ET	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+eb5d5cb7-5cef-4900-a4dd-3e247539db41	Fiji	FJ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+57ea8f8a-c567-427d-9035-09f7d4e21831	Finland	FI	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+c438c601-8e1a-4d70-9517-6bbadff0d5b8	France	FR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+d3630286-95f7-4990-a45d-98c27952f36c	Gabon	GA	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b6459359-0f59-4ebc-aeca-caab10343602	Gambia	GM	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+a462c581-f65a-439a-92af-0b7ec4b34d23	Georgia	GE	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+46b18195-b58d-4810-835c-b6987b35af7f	Germany	DE	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+bd3e42a8-ee2a-4a00-a5a3-c36d51e6d56a	Ghana	GH	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+96bdff6a-f578-42c9-b921-45d4454571da	Greece	GR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+4337aea3-4d86-4cef-b00f-1eac1bb068c6	Grenada	GD	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+493baeb6-7a82-4aca-8653-d77ffdb3ca1c	Guatemala	GT	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+bdce45b7-2f63-4480-8814-5acc94739d55	Guinea	GN	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+903f6455-41f6-40ea-910c-10269e961f5a	Guinea-Bissau	GW	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+ae579d84-415f-42e3-b02a-e474f371ebce	Guyana	GY	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+78cfed17-b08a-4565-bfc8-076b102661fb	Haiti	HT	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+fd8522f4-0710-42db-9b92-61ae3f2461e2	Honduras	HN	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+f3456d51-ec1c-4620-9cb4-00f471c67bc3	Hungary	HU	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+feb67fc6-d0fc-4228-9025-14510bdb0ea3	Iceland	IS	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+2099dae6-9b97-4491-aaef-ac5a72c28419	India	IN	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+99d4c3b8-5074-4c6d-a3de-5bab1569716a	Indonesia	ID	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+8e4ce1df-4143-467b-a383-9a6d1c48b1f0	Iran	IR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+547ba923-2ab6-4876-a20e-87d4c45e9e96	Iraq	IQ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+0a3352c1-5e04-4eb5-89de-7acdcb959db3	Ireland	IE	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+23706f80-c896-476e-88fe-32d37b094613	Israel	IL	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+64373813-cbb1-46d5-a3d9-e4ff40146d7e	Italy	IT	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+237d7e6f-1238-4e2e-8b34-0b6d8ba3b9bc	Jamaica	JM	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b1c6fa58-365d-4da6-b50f-da5f54303bc8	Japan	JP	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+0c89cefc-1cda-4eb1-8a41-22cf136e1aa2	Jordan	JO	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+3ae18c2d-2ebf-4a25-bd1b-c3ace094c9d2	Kazakhstan	KZ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+9e0f67e1-d1bd-49f1-8990-f1fc3bfb238d	Kenya	KE	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b0ee8696-b47f-45fc-aad7-3824b610fd42	Kiribati	KI	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+5068b9d7-303e-43be-9f5e-48a3dc3de69a	Korea, North	KP	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+18b01c70-c1f7-48a2-bc20-b3530d545150	Korea, South	KR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+939bb199-87e2-450b-9f86-232c3433816d	Kosovo	XK	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+6c291198-f943-4641-8784-a06b1146a117	Kuwait	KW	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+1b2895c4-6680-478b-b53b-a53826080469	Kyrgyzstan	KG	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+812b938a-f49f-4409-8824-6916929efbb4	Laos	LA	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+ab5b2c75-e2b4-48de-8367-3372498d3cd0	Latvia	LV	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+6e474fa3-eb6a-4899-af8e-84bf92ac42c6	Lebanon	LB	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+84187b3c-48c2-422a-837f-97e36a343394	Lesotho	LS	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+3f6937aa-7839-4422-af84-eaf67dec86d2	Liberia	LR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+244e66ea-4426-4469-a530-c6fe3f8af4d6	Libya	LY	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+f65f3d1f-8d64-4aff-87e4-448567d42ce8	Liechtenstein	LI	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+8e52564d-280e-4b4f-a885-5b181c8806de	Lithuania	LT	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+832f245c-cb7f-4c0a-93a6-c96302226fec	Luxembourg	LU	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+54c1a02c-ef5a-4dba-abcf-e8398fcfefde	Madagascar	MG	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+a47a459f-16cb-4475-a041-89cf7be7062a	Malawi	MW	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b6169001-2726-4926-94a3-7f8e7be27c4f	Malaysia	MY	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+045525b0-6363-4d8b-908a-e399bd9e2c0d	Maldives	MV	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+9120e960-3145-460d-988b-8a5dfc031692	Mali	ML	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+0da89b5b-a864-42a7-969b-d49c677d0349	Malta	MT	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+ef53e422-03e6-4647-86e0-2a5b9b897d64	Marshall Islands	MH	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+e9f8d934-57d1-4807-99ae-3e02ebe4a707	Mauritania	MR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+3a15d069-a2a2-4b91-a10b-51f92480e736	Mauritius	MU	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+70395aa4-9717-448a-b032-cab60f5fba05	Mexico	MX	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+085ab1e1-2e50-4e90-a0e9-3ea9d9a7b8ce	Micronesia	FM	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+ec239994-11e7-4d54-bf8e-d0cf0aa9834e	Moldova	MD	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+bbe09f46-4a90-491e-a54e-49447cad9d08	Monaco	MC	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+0247f917-2217-4999-af73-676fb543ece2	Mongolia	MN	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+99a18cc0-2944-4351-875c-2971754adadb	Montenegro	ME	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+c13603c5-8b31-4d3f-939a-d083f5ed2b89	Morocco	MA	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+bdf0d093-3dfd-47bf-8419-57b0f0e09f26	Mozambique	MZ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+7d9c5584-280c-4fed-82f0-157fbe1514ec	Myanmar	MM	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b94c3f68-ebbb-47f1-bfce-e70e4603ea63	Namibia	NA	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+ff4e6cd0-1395-43a7-b211-93cfae7aa775	Nauru	NR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+21243f09-8cb2-4c1a-936d-0bf3d60a91c9	Nepal	NP	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+4e171284-9088-455f-8e1a-d0f4c290b2b8	Netherlands	NL	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+662a352f-838c-4c7b-b14f-e3429beb9e0d	New Zealand	NZ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+72a73770-0e50-4264-ba3e-f0a4bb85608c	Nicaragua	NI	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+ef3755db-05c4-4b00-9927-81c8db03b24e	Niger	NE	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+c657d34a-07fa-410d-89eb-c52d64cf7038	Nigeria	NG	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+767cd102-4076-4f28-8118-27156069ff57	North Macedonia	MK	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+0de5e6f8-fd75-4c06-9b2e-0cfdea127d49	Norway	NO	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+d1f9dfc3-d5a7-4607-96f6-b74946122697	Oman	OM	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b430d7d9-f957-429b-923e-0e99ccd63b03	Pakistan	PK	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+026ffe8e-b5f1-49b8-8dc2-ce541456f2e4	Palau	PW	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+d9faf169-1737-40fb-9372-892fcb6284fa	Panama	PA	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+66ecc9f5-280f-43d9-8ad1-7ed3759f7d7d	Papua New Guinea	PG	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+ee1d765a-888e-4191-9056-6c599794e5cc	Paraguay	PY	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+838a1ea7-ac11-4f80-ba11-88a2987bff36	Peru	PE	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+615b1339-87e1-4225-86c5-d889db14df33	Philippines	PH	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+64b8fb46-4d78-4630-a953-731c3c04c39a	Poland	PL	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+d78eb14f-c91b-43a1-af50-322577c18893	Portugal	PT	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+9024dae8-6b46-4ebd-9c33-1bcda7a2a990	Qatar	QA	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+addd8340-ea71-43b0-b115-e23ececc8e09	Romania	RO	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+a0b9934f-c126-44e5-84c2-723229287a2b	Russia	RU	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+cfe1fd29-baf9-49c4-b04d-3360d5c69ce3	Rwanda	RW	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+44fe6ac8-4058-46d1-98c9-6113b31f0823	Saint Kitts and Nevis	KN	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+80476a4b-2426-48fa-ac7f-f7acd1f9dfd5	Saint Lucia	LC	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+6a7e3d35-7698-4f5c-b252-c1a16e234ce5	Saint Vincent and the Grenadines	VC	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+19bf0936-2c43-4539-8d68-c6e4a12f9d36	Samoa	WS	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+0fb97545-4ffe-4615-8446-41ba82eb4cf0	San Marino	SM	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+4af514c6-8330-4676-a38a-a0a4a3b794a1	Sao Tome and Principe	ST	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+74a7be99-1f48-4a63-b482-bb5676024856	Saudi Arabia	SA	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+8773ea23-afcf-4c4f-b76a-968c494893b0	Senegal	SN	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+a887c8ae-1aa0-4d4b-aeeb-9a0f0cb26d47	Serbia	RS	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+476bb9cf-00d7-40cc-8ab3-db1d2573f059	Seychelles	SC	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+55b8a90d-1c8a-4cba-adc7-eef91ad7cd81	Sierra Leone	SL	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+65e2e9b7-33fd-4c65-867b-ab46f366e4d7	Singapore	SG	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+fe6ba9b3-973f-42ed-bf0e-e63cbf697f1f	Slovakia	SK	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+19280108-f5ef-4de5-95c3-10328d8b06a4	Slovenia	SI	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+145c2b9c-93bb-469a-aa41-9dfb99c4a441	Solomon Islands	SB	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+21f49f8c-b18c-41b8-9e29-eb8320c51f0e	Somalia	SO	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+2fda8263-6ec2-4c60-87b7-0981afbb0498	South Africa	ZA	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+f2df80c3-c118-437d-bfc3-f19acc6a0e60	South Sudan	SS	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+cb9739d3-8b6c-4115-90ee-1d4d9860c9cb	Spain	ES	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+396bc206-0420-464b-a45f-f4307d2cf050	Sri Lanka	LK	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+f0012e44-170e-4eb9-95bb-baf3e4792de4	Sudan	SD	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+f72715c0-c159-4638-a57e-42f72fbd9e81	Suriname	SR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b4c87996-6ac6-4cc6-bbf3-5d267404c38e	Sweden	SE	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+6114f0bf-affd-470e-b6d2-1f366b692e75	Switzerland	CH	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+37838595-9b39-4793-a55e-449a488765b8	Syria	SY	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+5963f837-2bb8-4e00-b8c1-98c73298ae42	Taiwan	TW	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+948ed3df-1d88-4c49-b963-31490a4227db	Tajikistan	TJ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+688dd61f-1ecc-4988-bd03-a54a763bc74b	Tanzania	TZ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+6b785167-b61d-49df-8a5f-bc3aeffd68b6	Thailand	TH	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+3c0ecea3-eebb-4fae-b0b3-27200a0f3d8f	Timor-Leste	TL	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+f6e0588c-4c31-4e7c-abdf-722cd09f4dd8	Togo	TG	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+ad36e3b5-7fb8-4260-8584-45c35287af6f	Tonga	TO	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+00965440-aff2-43db-9e66-9cd568d7307b	Trinidad and Tobago	TT	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+d5d7904d-cdc3-4c3b-b0a2-a20e3572ea15	Tunisia	TN	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+453b6f25-5891-4d66-bb09-acf781d00ef4	Turkey	TR	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+da456a38-5951-40e2-a8a3-4736272fa9f6	Turkmenistan	TM	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+f27c9f7a-13d0-4ba9-b70e-56a27b22cd99	Tuvalu	TV	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+89eaeba7-42a6-4d26-ba49-a0150ce70c07	Uganda	UG	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b640257a-6506-4055-8180-e435e46d1101	Ukraine	UA	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+24e9ae52-8843-43e7-9a84-50ebff34f341	United Arab Emirates	AE	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+89fbb8f5-f32d-4541-bf2a-968af0e85254	United Kingdom	GB	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+1b06afb2-6b52-4fba-a93c-c48c5b87371e	United States	US	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+a1357bee-78c6-4826-a64b-5e6c9c2536ba	Uruguay	UY	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+208676bd-77ff-4b8d-8713-142cf7b1424f	Uzbekistan	UZ	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+937a8ecc-d2ab-4584-9715-5258238a9be4	Vanuatu	VU	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+959d8937-94b7-46e6-9530-8a153c6a815c	Vatican City	VA	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+1178c07d-fa24-4fa2-837d-564ea097aacd	Venezuela	VE	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+b8b40955-921f-44ff-88fb-425725f52e2d	Vietnam	VN	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+d4ab0ab7-5a6d-477d-a583-f31e282835a3	Yemen	YE	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+9740735b-8728-4abb-80bf-c63f608c31ec	Zambia	ZM	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+6e0564c2-c161-4711-813b-d39e7b9e1988	Zimbabwe	ZW	2025-12-26 14:57:13.863137+01	2025-12-26 14:57:13.863137+01
+\.
+
+
+--
+-- Data for Name: currencies; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.currencies (id, name, code, symbol, created_at, updated_at) FROM stdin;
+76773890-7146-4971-9ff9-5e771433c90b	Leke	ALL	Lek	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+5579afaa-b43d-4655-b0cd-fd149d37e20c	Dollars	USD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+48f4037d-6698-466c-8ecb-b97f1237c01b	Afghanis	AFN	؋	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+ed08e0d4-69e2-4ab4-aa1f-a9294b45df70	Pesos	ARS	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+5840e69f-6036-4bda-8a75-77f788c41d23	Guilders	AWG	ƒ	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+21a7155c-4dd2-45e9-99c3-f623ddfb9a73	Dollars	AUD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+1a9b1a8e-78da-4dcc-83e3-1e82676dc003	New Manats	AZN	ман	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+28378c00-c108-4ead-a9bc-34955cbf4e7f	Dollars	BSD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+86783867-25e7-444f-81b7-38112bcde94a	Dollars	BBD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+fcfcf3b4-42e1-4070-8231-a05e704880ab	Rubles	BYR	p.	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+8f3960b4-898c-4e6e-9786-1efad9481bb8	Euro	EUR	€	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+48acc8fa-f307-4684-833c-d371d45a936e	Dollars	BZD	BZ$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+413ca194-4b5a-49e0-ae4e-09c5fb7fcfe6	Dollars	BMD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+af9f928f-b7fe-43e1-b968-5971baa75fa7	Bolivianos	BOB	$b	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+254ba85d-3c29-4c1f-8c42-47df801bc1c3	Convertible Marka	BAM	KM	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+e3608f70-b54c-403a-b890-73c14c7948a5	Pula	BWP	P	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+fc78e8e4-30d9-4e02-8825-50ee9849e679	Leva	BGN	лв	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+7a287d1f-f0a2-43d7-acf3-e15abe2822e9	Reais	BRL	R$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+95412ad5-5f2e-4ff0-960f-240237cfa236	Pounds	GBP	£	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+2df586c7-4cf5-4ba6-acfa-c70ad985ab5f	Dollars	BND	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+04771793-6020-4140-8454-81b13dfa32cb	Riels	KHR	៛	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+0f5fdd92-72fa-4818-b476-cf7027c19b4b	Dollars	CAD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+d9189741-c75b-4732-9816-7b5f3ed5e660	Dollars	KYD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+cabaeae9-9d4c-440f-aad0-1ca7aa8a88fe	Pesos	CLP	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+8955e3b1-98e0-47e1-85cb-18c06b3d64c2	Yuan Renminbi	CNY	¥	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+e3d97f45-870c-4a97-b63a-b3b34a26a1df	Pesos	COP	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+307d89f8-111a-4160-919b-c3da5b4fbe84	Colón	CRC	₡	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+0039faeb-8bea-46b2-9950-a64bf350dd8e	Kuna	HRK	kn	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+7c58c5e5-ce62-4472-8af7-8a765187341a	Pesos	CUP	₱	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+a6735f3b-2d4e-4d3a-a861-df94baa0ecde	Koruny	CZK	Kč	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+f80ee7d6-d4b7-4ede-a5e9-9d90872e94ad	Kroner	DKK	kr	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+affa931b-b41a-4d31-bb17-d4ba05fa2541	Pesos	DOP 	RD$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+31d6bc07-d49e-44eb-91f8-b4f3976bc5ee	Dollars	XCD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+6f3f86c5-46e5-419e-b82d-671ad5f4cfc7	Pounds	EGP	£	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+c2389ba8-dcd9-481a-83cc-57cdc5860c2a	Colones	SVC	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+314f9bec-4352-4b6d-99aa-a2b1d884ac81	Pounds	FKP	£	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+8f42c046-ecee-4531-97bc-15478c79d9de	Dollars	FJD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+d77989a0-c613-43fa-b5b4-df3aa7cc5366	Cedis	GHC	¢	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+53d5a190-1ff6-440b-a85e-fbc754507ed7	Pounds	GIP	£	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+e116b8ca-1efc-4420-bee1-5a78005f657b	Quetzales	GTQ	Q	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+6de6471f-bc43-4147-abb0-70512ddc5a81	Pounds	GGP	£	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+dc7fd324-498f-4eef-9fae-c149a15c6c55	Dollars	GYD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+35525df6-3b26-4241-ab0b-13f17a884f7e	Lempiras	HNL	L	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+6da0c943-477e-44be-af7b-38d932405d45	Dollars	HKD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+d83e6eb8-00e3-45c2-a4bb-05996a2fafd0	Forint	HUF	Ft	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+e8eb6935-47fd-46cd-a800-73f3088e3091	Kronur	ISK	kr	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+72c7a10f-6b9f-4275-9f59-cbc7212e94f9	Rupees	INR	₹	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+9f186ebd-81b9-4551-b892-ba59eaca2df8	Rupiahs	IDR	Rp	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+5dfbb6e7-136a-4694-8d63-d9fbc247306a	Rials	IRR	﷼	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+61ecdd53-66c0-4340-9d33-2e6293439602	Pounds	IMP	£	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+f154dc2c-b515-4be3-aa33-820c6c3639ce	New Shekels	ILS	₪	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+08c48f64-7f5a-458d-a56b-8563707ed3ab	Dollars	JMD	J$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+f530e8c4-198f-4e7a-843a-7b9f6aa986f0	Yen	JPY	¥	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+4e1499ed-9d2e-4c49-8196-f41dd2d1dd09	Pounds	JEP	£	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+d80cd557-f256-45b4-a92d-bc3d6ba20a79	Tenge	KZT	лв	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+5d0faba4-5728-4d28-80c0-62e778052a61	Won	KPW	₩	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+b92bd573-f537-4605-880c-95f949899acf	Won	KRW	₩	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+0cfd2834-c25e-48f0-ad9c-5ce368f64905	Soms	KGS	лв	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+9944f641-bc3f-4445-b7fc-f8bd5c660bfd	Kips	LAK	₭	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+1cbc29ab-c025-454c-baf7-54b29735bbee	Lati	LVL	Ls	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+911249ae-9abb-4b5f-9f0d-c18ab7284892	Pounds	LBP	£	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+4cc501b3-5141-49f5-b009-a90e51b89da8	Dollars	LRD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+5effa871-e9e5-496f-bda6-c53a6e24009c	Switzerland Francs	CHF	CHF	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+bc815b3d-5103-47f1-a563-15f1e2ef1b47	Litai	LTL	Lt	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+2e29b079-c310-465a-b441-8e751cb4cb27	Denars	MKD	ден	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+f16b8aa6-d582-4047-9c14-24ef74f9500d	Ringgits	MYR	RM	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+01550507-ee25-44dc-a106-a16137bbdc40	Rupees	MUR	₨	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+84ffad1f-9c1b-450c-90c2-d7246c4115eb	Pesos	MXN	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+d97bca37-f9ba-4c0f-9b63-7eda0e9bb157	Tugriks	MNT	₮	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+e5640afc-a6b0-4235-8db7-391b44a43d2a	Meticais	MZN	MT	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+189eebe6-5369-4640-b6c2-978f720c195d	Dollars	NAD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+df0af6ea-6a1f-4567-bb56-8e4c5088fc87	Rupees	NPR	₨	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+eb428b06-16aa-4a68-9829-8643dd810848	Guilders	ANG	ƒ	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+4392a7b6-7697-4a9a-9229-6cbf43a3a155	Dollars	NZD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+d9702ad4-aa60-4ba7-acf0-f82a13568dde	Cordobas	NIO	C$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+3bfd36fb-aa71-4658-b93c-46cdce71acab	Naira	NGN	₦	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+32edcb3e-e87e-49a5-853a-36e970f2d8ca	Krone	NOK	kr	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+a640bd90-b0a5-49dd-a1ac-669cf36e4a1d	Rials	OMR	﷼	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+cfca4895-1307-41de-9ed1-8cb238e47644	Rupees	PKR	₨	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+789c5bea-7a0f-428c-8d0d-fa2dbdf168e6	Balboa	PAB	B/.	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+2b770219-0583-4f7d-af35-6a6add478d46	Guarani	PYG	Gs	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+52c5ee6e-6951-46b5-b67c-3d9b470aa5cb	Nuevos Soles	PEN	S/.	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+f4159ad3-c6c4-4124-a428-45143b28e2a8	Pesos	PHP	Php	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+984c6d5f-6b09-47de-91c7-aee11aca3927	Zlotych	PLN	zł	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+3c029117-db28-4433-9636-84c0345e074b	Rials	QAR	﷼	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+a0a25147-f18f-4c1c-ab43-ea8b9e214f30	New Lei	RON	lei	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+a6edc58d-9ba1-4951-b0cc-341b1f5bdb70	Rubles	RUB	руб	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+2f2b928e-6cf3-4451-a2db-01f4e6de9c83	Pounds	SHP	£	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+91f803e7-fc3b-4145-afdb-bd8aa2507872	Riyals	SAR	﷼	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+f347db66-377d-4db6-8a7c-118b64b18bc1	Dinars	RSD	Дин.	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+336f3729-baf7-4b2e-9236-c2b1c86a92cb	Rupees	SCR	₨	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+44c3092c-c55b-4c21-bc8b-877e7a56dc13	Dollars	SGD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+77e1ffa6-9c54-46e7-90f1-9d6e9656ac6c	Dollars	SBD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+e091bd8b-d811-4d34-826b-72cbed4e9859	Shillings	SOS	S	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+b65a6d66-334b-4702-8810-5cf073cd8d9f	Rand	ZAR	R	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+65695524-f8bc-4e18-ba06-5591e4b2778e	Rupees	LKR	₨	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+a8a59bde-e83c-4e3c-a8cd-f710e63be225	Kronor	SEK	kr	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+2be513a0-c652-4356-a134-3d2d1ad70f96	Dollars	SRD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+4ecfc860-080c-4f21-a488-c7f8aa05b17d	Pounds	SYP	£	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+f4eab1d2-2a86-44c7-b9c5-c9ad5a2c4806	New Dollars	TWD	NT$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+408e77c6-a125-42e5-9d87-80cd6b21ca95	Baht	THB	฿	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+a8644c0f-a815-46c3-9b45-fbf3f14997f8	Dollars	TTD	TT$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+bd4b3177-d5bb-4340-b300-c6d65c636c64	Lira	TRY	₺	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+3b2187fb-ab1d-4265-a790-3062cec356ae	Liras	TRL	£	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+9a49cc28-1dec-4bda-9f90-d24835e5ac26	Dollars	TVD	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+a5efed0b-1584-41ba-a69d-3a4435fcd46d	Hryvnia	UAH	₴	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+1ac58b08-de4e-41fb-a028-c4aeb3708f11	Pesos	UYU	$U	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+a9e67a4f-0356-45bb-a7fc-774f0106cced	Sums	UZS	лв	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+4593ca13-825c-4f5f-8985-6935c726db59	Bolivares Fuertes	VEF	Bs	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+4748fc64-2149-48e6-9f2b-b5228e36e5ed	Dong	VND	₫	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+481dd26d-3e61-45b2-99b9-c684f831be32	Rials	YER	﷼	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+1a2984cd-8434-43c7-84ea-c26d88d461e6	Zimbabwe Dollars	ZWD	Z$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+1e34e88e-3fd2-410d-b31a-27dd17932b8a	Algerian dinar	DZD	DA	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+8399b443-539d-4dc1-9c52-10088fb39fd5	Angolan kwanza	AOA	Kz	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+799e52e1-979b-4fd5-ac8c-936c481b38f9	Armenian dram	AMD	֏	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+9bd2424b-7a0b-4618-923b-e17bf99907c4	Bahraini dinar	BHD	BD	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+3e7e5313-697a-41a7-b85a-12feeca30d7b	Bangladeshi taka	BDT	৳	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+f3eb0bb3-3eb0-48f9-bdb7-fe3bbfe999c5	West African CFA franc	XOF	CFA	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+4edf4d50-f7da-40d5-8ab0-dcdc03715514	Burundian franc	BIF	FBu	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+f47c680d-603b-445c-b415-b819f4857713	Central African CFA franc	XAF	FCFA	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+0529f854-e184-4071-be4d-dd18d088ed77	Cape Verdean escudo	CVE	Esc	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+a380ad90-405a-408c-a912-ebeef6c1b7b9	Comorian franc	KMF	CF	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+40482052-7985-4d54-8cdd-98bc2750443f	Djiboutian franc	DJF	Fdj	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+58015afa-d074-4369-b1c0-3a7a59a1aca4	Dominican peso	DOP	RD$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+3afe5b20-d562-47bf-9352-d5dca8e1b968	Eritrean nakfa	ERN	Nkf	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+b6af39ee-9fce-4d2d-a48e-6b903eece9b5	Ethiopian birr	ETB	Br	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+a120efe4-5355-46cf-b03c-1cef1cdd8caf	CFP franc	XPF	₣	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+0d991031-598b-4fc1-b70f-c6a0165ee799	Gambian dalasi	GMD	D	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+7d96075e-0125-45af-8b1a-9e93b9feac6e	Georgian lari	GEL	ლ	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+e22705fa-8c38-40c3-860d-90857b10fbaa	Ghanaian cedi	GHS	GH₵	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+550fc7a5-dd13-4e73-bddc-2d13497c7c85	Guinean franc	GNF	FG	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+5419f684-f300-4264-910c-467cd7d1ba07	Iraqi dinar	IQD	ع.د	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+8829b544-8b7c-47e3-a292-12b87e1f87ae	Jordanian dinar	JOD	د.ا	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+61d8e9b9-c72d-4572-b021-8bcf3e6e28e3	Kenyan shilling	KES	Ksh	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+f81d8acc-19ed-4595-a3ab-f58d246f6e9d	Kuwaiti dinar	KWD	د.ك	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+3fb6e8e7-a2b9-4124-baae-139596490659	Libyan dinar	LYD	ل.د	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+978de94c-8e1c-473a-b97a-060f2d414897	Macanese pataca	MOP	MOP$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+7e16e621-4046-4323-b634-056f9f001e5d	Malagasy ariary	MGA	Ar	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+711f5335-82cc-472f-adc5-989e73cd7f8a	Malawian kwacha	MWK	MK	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+5218a17b-3072-4ff3-8d49-5f5d42bf92f2	Maldivian rufiyaa	MVR	Rf	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+470ead7f-05cb-44d1-bfb2-3478767bbd6d	Mauritanian ouguiya	MRO	UM	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+cb3776ec-0d50-4e8d-b282-0f07b5676b23	Moldovan leu	MDL	L	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+721e1008-68e7-4338-9f78-3123b76420de	Moroccan dirham	MAD	MAD	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+62efde44-7779-4841-a362-5fe4c6a79af0	Myanmar kyat	MMK	K	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+b74e4bdc-cd82-4e36-a201-9d40d4a04a92	Papua New Guinean kina	PGK	K	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+396c37c5-8aa9-406d-b25d-44dc58d12332	Rwandan franc	RWF	R₣	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+f2fc43c1-723b-4886-8fb3-78c1563db59d	Samoan tālā	WST	WS$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+2424cf40-c8c3-4289-b37e-80bd32c6da3b	São Tomé and Príncipe dobra	STD	Db	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+24b01fd3-ae81-4c59-a344-68c829809dfa	Sierra Leonean leone	SLL	Le	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+aae83d6b-760a-4fa1-8b7a-8480780a497f	South Sudanese pound	SSP	£	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+e9dda59c-08a2-46bf-87f1-47509f67f9e9	Sudanese pound	SDG	ج.س	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+2ded938a-b4fd-4767-8ae0-bc3c3fb3a1d6	Swazi lilangeni	SZL	L	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+13f5a0dc-2d3a-45c8-9249-e294c4729861	Tajikistani somoni	TJS	ЅM	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+6450cede-a8a3-4de4-b68f-303c6a8b711a	Tanzanian shilling	TZS	TSh	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+6edd7ad4-66a6-4838-95f3-23b5a62bab94	Tongan paʻanga	TOP	T$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+f0bb99f0-d7d4-4c81-ac84-2b177fbd72d2	Tunisian dinar	TND	DT	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+48550bd8-4924-47a8-8964-8cbd17d642c3	Turkmenistani manat	TMT	T	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+db93a016-4941-417a-8f4f-aacd696af787	Ugandan shilling	UGX	USh	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+009e89ea-ae6f-44e7-9800-dcd7a7438340	United Arab Emirates dirham	AED	د.إ	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+7a0c6fd8-8cfc-4aa9-a22a-c221fa97ce34	Vanuatu vatu	VUV	VT	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+d0e73999-ce48-4092-ae8c-b31d79a98425	Zambian kwacha	ZMW	ZK	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+246c56fe-3d41-4af9-9f02-596d67fc8d21	Zimbabwean dollar	ZWL	$	2025-12-26 14:57:13.890355+01	2025-12-26 14:57:13.890355+01
+\.
+
+
+--
+-- Data for Name: devices; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.devices (id, user_id, name, platform, device_identifier, last_sync_at, is_active, created_at, updated_at, revoked_at) FROM stdin;
+9eae1942-39af-4784-bb18-70af7eba5ba2	90397069-a3d3-47a3-b5fa-b3c98b0713f9	Chrome - false	Linux x86_64	02746fe6370b2184a27ef09a0f8fa46f90397069-a3d3-47a3-b5fa-b3c98b0713f9	\N	t	2025-12-26 19:24:03.200183+01	2025-12-26 19:24:03.200183+01	\N
+3938e060-13b2-4633-9867-16d07b00b340	7becc976-ec86-4708-9297-0e636ebf9a17	WayDroid x86_64 Device - waydroid	Android	e2b8e4a3212e94c37becc976-ec86-4708-9297-0e636ebf9a17	\N	t	2025-12-31 08:56:02.83886+01	2025-12-31 08:56:02.83886+01	\N
+\.
+
+
+--
+-- Data for Name: files; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.files (id, store_id, file_type, file_url, file_size, file_name, uploaded_by, created_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: inventory; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.inventory (id, store_id, product_id, quantity, restock_threshold, created_at, updated_at, meta_data) FROM stdin;
+445eeb68-c9a3-432d-bc28-d20b989f75eb	c101af9d-ff6d-43c1-af33-47c7e7151c3d	d6fb2159-7e9a-4233-9892-a1806b93fac5	11930	500	2025-12-26 20:51:26.796706+01	2025-12-31 21:31:46.936+01	{}
+62dc5c10-4a36-4f32-9b8f-b3bc1378f21e	c101af9d-ff6d-43c1-af33-47c7e7151c3d	5378c8ce-ad8f-4c27-925a-48a5669b48fa	49	0	2025-12-26 21:18:16.937086+01	2026-01-01 00:43:09.003+01	{}
+\.
+
+
+--
+-- Data for Name: inventory_logs; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.inventory_logs (id, inventory_id, transaction_id, transaction_type, quantity_change, reason, user_id, device_id, created_at, meta_data) FROM stdin;
+1a70f225-9e9e-45d1-9b69-1cf788f5eb42	445eeb68-c9a3-432d-bc28-d20b989f75eb	d6ac5f5a-8b23-43b7-b265-4dd9552c94eb	stock	10000	initial stock	90397069-a3d3-47a3-b5fa-b3c98b0713f9	9eae1942-39af-4784-bb18-70af7eba5ba2	2025-12-26 20:51:26.820533+01	{}
+8d5a5ab9-1f92-4efd-8ee3-d3ae34fbe7c4	445eeb68-c9a3-432d-bc28-d20b989f75eb	bd73aa5a-aafd-4a01-84e9-f16209b99ea6	adjustment	5000	New Supply	90397069-a3d3-47a3-b5fa-b3c98b0713f9	9eae1942-39af-4784-bb18-70af7eba5ba2	2025-12-26 21:13:57.527381+01	{}
+60ba1ee6-b326-44a8-b3fb-cc78cd63895c	445eeb68-c9a3-432d-bc28-d20b989f75eb	ebadb746-2745-476a-921b-224736d657d4	adjustment	-5000	Invalid supply	90397069-a3d3-47a3-b5fa-b3c98b0713f9	9eae1942-39af-4784-bb18-70af7eba5ba2	2025-12-26 21:14:33.123914+01	{}
+4ba7b285-cd6e-4d4b-9869-a86205bad255	445eeb68-c9a3-432d-bc28-d20b989f75eb	c3d45edf-b4ea-4d8b-be9c-f240cb941fbb	restock	2000	New supply	90397069-a3d3-47a3-b5fa-b3c98b0713f9	9eae1942-39af-4784-bb18-70af7eba5ba2	2025-12-26 21:15:10.000501+01	{}
+22b4d6ee-df3c-4d87-b7fd-ca890d1bb700	62dc5c10-4a36-4f32-9b8f-b3bc1378f21e	371d4b93-9a37-4731-9395-3220a9af63aa	stock	49	initial stock	90397069-a3d3-47a3-b5fa-b3c98b0713f9	9eae1942-39af-4784-bb18-70af7eba5ba2	2025-12-26 21:18:16.957958+01	{}
+3107a6b6-6558-4b78-af42-6d3064dce95e	62dc5c10-4a36-4f32-9b8f-b3bc1378f21e	b1fee319-2d65-4f42-bdd8-28b1e7fd311f	restock	1	Correct stock	90397069-a3d3-47a3-b5fa-b3c98b0713f9	9eae1942-39af-4784-bb18-70af7eba5ba2	2025-12-26 21:19:00.987857+01	{}
+81a203cb-4dd6-4bc2-8afa-0ea4d97953b0	445eeb68-c9a3-432d-bc28-d20b989f75eb	e660e4ac-481f-4f89-a99a-07cf7a970d96	sale	-70	POS transaction sync	7becc976-ec86-4708-9297-0e636ebf9a17	3938e060-13b2-4633-9867-16d07b00b340	2025-12-31 21:31:46.936+01	{}
+e2f789d5-cd46-421f-ba57-3cc9745cda10	62dc5c10-4a36-4f32-9b8f-b3bc1378f21e	b3124f74-f2b5-45eb-b57f-ad5c0ced7308	sale	-1	POS transaction sync	7becc976-ec86-4708-9297-0e636ebf9a17	3938e060-13b2-4633-9867-16d07b00b340	2026-01-01 00:43:09.003+01	{}
+\.
+
+
+--
+-- Data for Name: permissions; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.permissions (id, name, description, created_at, updated_at) FROM stdin;
+1b6f82a8-fa22-4256-b5ec-2768e474ed8e	manage_stores	Create, edit, and delete stores.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+5ec2ca71-8989-4014-8d81-720dd6bc279f	manage_countries	Add, edit, and delete countries.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+43121e61-8dce-4406-92f5-94db3fa64960	manage_currencies	Add, edit, and delete currencies.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+f0f2a40f-6de0-408e-b8d1-e1b8f2b81779	manage_system_users	Create and manage all users in the system.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+fff47807-ce5c-49d9-abbb-2cbd5f67f2cb	manage_roles	Create and manage all roles in the system.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+eb25b18e-87e4-47a8-b1e8-8030fd409ba3	view_all_reports	View reports across all stores.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+e5d0837d-3ea5-4a90-8d0a-8327c2106fb7	view_store_reports	View sales and inventory reports for their store.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+6f3d49a1-b366-469e-ad15-36d19ec6158f	manage_store_profile	Edit store name, address, and logo.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+5dc6c8de-96fc-41ee-9089-30c44a569b14	manage_store_users	Invite, deactivate, and manage users within their store.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+b52af2fa-561b-4fcc-af62-3843a8a0b5d3	view_employee_activity	View activity logs for all store employees.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+56d3727e-e0d5-4715-8f55-96ffba45ae6d	manage_products	Create, edit, and delete products in their store.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+90a3f146-5c5f-452b-85f7-afeb7767237c	manage_categories	Create, edit, and delete product categories.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+8823d722-5932-40f3-9a50-4ef25df39ecf	manage_inventory	Add, remove, and update inventory stock.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+1941cbd7-ae59-4e98-a813-bcd16e1f17ed	manage_discounts	Create and apply discounts.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+fc68909b-ee43-4819-8be3-edacf339c4c9	process_sales	Process transactions and create sales.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+e9049605-c5aa-4a38-8946-9ffb862bb34c	issue_refunds	Issue refunds on transactions.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+f25f1565-4073-4f90-b4c6-c181d299e91a	cancel_transactions	Cancel completed or pending transactions.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+c52ec755-137d-49da-9ea7-799f4025e528	view_all_transactions	View all transactions across the entire system.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+6899f2c7-c458-40e0-83b9-095c25873814	view_transactions	View transactions for their store.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+fe72100f-bc5e-4959-b479-0ad1f262a7e8	view_sales_data	View sales data and totals.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+e12998bf-cd46-41dd-9b49-fb0712d243a6	view_inventory_report	View current inventory stock levels.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+07535678-18ce-445a-a55a-c6a8167a2c2c	create_role	Create a new store-specific role.	2025-12-26 14:57:13.858239+01	2025-12-26 14:57:13.858239+01
+\.
+
+
+--
+-- Data for Name: pgmigrations; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.pgmigrations (id, name, run_on) FROM stdin;
+1	1756545224535_reset-database	2025-12-26 08:59:55.638828
+\.
+
+
+--
+-- Data for Name: product_categories; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.product_categories (id, store_id, name, description, is_active, parent_id, created_at, updated_at) FROM stdin;
+f1882af9-9ef2-4e98-8ee6-8b613be019f1	c101af9d-ff6d-43c1-af33-47c7e7151c3d	Beverages	\N	t	\N	2025-12-26 20:47:50.085186+01	2025-12-26 20:47:50.085186+01
+aed08728-3215-4c06-892c-90d487dd6590	c101af9d-ff6d-43c1-af33-47c7e7151c3d	Soft Drinks	\N	t	f1882af9-9ef2-4e98-8ee6-8b613be019f1	2025-12-26 20:48:11.655429+01	2025-12-26 20:48:11.655429+01
+4e7b7a48-a8e6-4a59-96df-89d9116ef35a	c101af9d-ff6d-43c1-af33-47c7e7151c3d	Electronics	\N	t	\N	2025-12-26 21:15:48.75173+01	2025-12-26 21:15:48.75173+01
+56530859-4cc6-44cd-a716-64488cd91cd8	c101af9d-ff6d-43c1-af33-47c7e7151c3d	Phones and Tablets	\N	t	4e7b7a48-a8e6-4a59-96df-89d9116ef35a	2025-12-26 21:16:04.003453+01	2025-12-26 21:16:04.003453+01
+c218c780-82c9-441d-a6f0-142ffa475eb4	c101af9d-ff6d-43c1-af33-47c7e7151c3d	Laptops	\N	t	4e7b7a48-a8e6-4a59-96df-89d9116ef35a	2025-12-26 21:16:17.772469+01	2025-12-26 21:16:17.772469+01
+50f76c78-0dad-4c0a-aa4d-072fb7b4edd3	c101af9d-ff6d-43c1-af33-47c7e7151c3d	Android	\N	t	56530859-4cc6-44cd-a716-64488cd91cd8	2025-12-26 21:16:30.78464+01	2025-12-26 21:16:30.78464+01
+836f35fc-35f5-4677-a568-dbc0987aeb0f	c101af9d-ff6d-43c1-af33-47c7e7151c3d	Iphone	\N	t	56530859-4cc6-44cd-a716-64488cd91cd8	2025-12-26 21:16:50.16777+01	2025-12-26 21:16:50.16777+01
+\.
+
+
+--
+-- Data for Name: product_category_links; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.product_category_links (product_id, category_id, created_at) FROM stdin;
+d6fb2159-7e9a-4233-9892-a1806b93fac5	aed08728-3215-4c06-892c-90d487dd6590	2025-12-26 20:51:26.779211+01
+5378c8ce-ad8f-4c27-925a-48a5669b48fa	50f76c78-0dad-4c0a-aa4d-072fb7b4edd3	2025-12-26 21:18:16.895892+01
+\.
+
+
+--
+-- Data for Name: products; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.products (id, store_id, name, description, sku, selling_price, cost_price, tax_percentage, image_url, barcode, track_quantity, is_active, created_at, updated_at) FROM stdin;
+d6fb2159-7e9a-4233-9892-a1806b93fac5	c101af9d-ff6d-43c1-af33-47c7e7151c3d	Fanta	undefined	undefined	500.00	400.00	0.00	https://res.cloudinary.com/dqxjjwqse/image/upload/v1766778686/stores/c101af9d-ff6d-43c1-af33-47c7e7151c3d/products/cf67b93d-c9f8-44fe-bb0d-d7e10c2894fe.jpg	\N	t	t	2025-12-26 20:51:26.773982+01	2025-12-26 20:51:26.773982+01
+5378c8ce-ad8f-4c27-925a-48a5669b48fa	c101af9d-ff6d-43c1-af33-47c7e7151c3d	Samsung Galaxy Note 10	undefined	undefined	500000.00	450000.00	0.00	https://res.cloudinary.com/dqxjjwqse/image/upload/v1766780296/stores/c101af9d-ff6d-43c1-af33-47c7e7151c3d/products/5c916ecf-488f-450d-9421-9894923356e1.jpg	\N	t	t	2025-12-26 21:18:16.874513+01	2025-12-26 21:18:16.874513+01
+\.
+
+
+--
+-- Data for Name: role_permissions; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.role_permissions (id, role_id, permission_id, created_at, updated_at) FROM stdin;
+da3e21b7-afd7-432e-8925-6e3caf0db4d7	1f10c937-499e-4f04-89c4-e31313e9bcfe	1b6f82a8-fa22-4256-b5ec-2768e474ed8e	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+2c169399-d9a7-4b3b-b26e-237a461511e3	1f10c937-499e-4f04-89c4-e31313e9bcfe	5ec2ca71-8989-4014-8d81-720dd6bc279f	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+84da7452-5aad-4667-b6b1-5f00fb0476cd	1f10c937-499e-4f04-89c4-e31313e9bcfe	43121e61-8dce-4406-92f5-94db3fa64960	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+7c90b27b-fd8b-4bac-8f97-c1966580e278	1f10c937-499e-4f04-89c4-e31313e9bcfe	f0f2a40f-6de0-408e-b8d1-e1b8f2b81779	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+e6b7bc87-8ea4-4f70-be35-301ecac0c6a2	1f10c937-499e-4f04-89c4-e31313e9bcfe	fff47807-ce5c-49d9-abbb-2cbd5f67f2cb	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+36a88332-41cb-4e8c-83b0-ff00822f4239	1f10c937-499e-4f04-89c4-e31313e9bcfe	eb25b18e-87e4-47a8-b1e8-8030fd409ba3	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+040c4ffa-632b-4629-9432-b90d6e6f16f0	1f10c937-499e-4f04-89c4-e31313e9bcfe	c52ec755-137d-49da-9ea7-799f4025e528	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+20b16c4d-45f9-4cab-a4a6-c84801de30bb	1f10c937-499e-4f04-89c4-e31313e9bcfe	07535678-18ce-445a-a55a-c6a8167a2c2c	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+2cbf644f-dfcc-4538-970d-1a8e55e50712	2a00c640-373f-49ea-b615-9e07cd3e3e00	e5d0837d-3ea5-4a90-8d0a-8327c2106fb7	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+3f93a3c8-4c8c-4efa-9e74-aa7c9f3c6231	2a00c640-373f-49ea-b615-9e07cd3e3e00	6f3d49a1-b366-469e-ad15-36d19ec6158f	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+f7bfb9ff-ee3b-4812-bbe8-d5545853d414	2a00c640-373f-49ea-b615-9e07cd3e3e00	5dc6c8de-96fc-41ee-9089-30c44a569b14	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+d4057952-e6ec-4545-9c4a-9ba3c1ddb9e1	2a00c640-373f-49ea-b615-9e07cd3e3e00	b52af2fa-561b-4fcc-af62-3843a8a0b5d3	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+9dd92bf5-ac6b-458b-bce2-a5b93a2e3009	2a00c640-373f-49ea-b615-9e07cd3e3e00	56d3727e-e0d5-4715-8f55-96ffba45ae6d	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+4e336b34-85d6-4c8e-93d0-ef5f03f47526	2a00c640-373f-49ea-b615-9e07cd3e3e00	90a3f146-5c5f-452b-85f7-afeb7767237c	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+3148fa72-1380-47b3-80c6-a5232c6c9424	2a00c640-373f-49ea-b615-9e07cd3e3e00	8823d722-5932-40f3-9a50-4ef25df39ecf	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+d55459f7-8532-47dd-bb89-26f99f511a49	2a00c640-373f-49ea-b615-9e07cd3e3e00	1941cbd7-ae59-4e98-a813-bcd16e1f17ed	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+468235d5-aefe-4255-8bf6-f82ddca3c8da	2a00c640-373f-49ea-b615-9e07cd3e3e00	fc68909b-ee43-4819-8be3-edacf339c4c9	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+9951c9e6-7df4-4c18-8b72-c606bb9694fc	2a00c640-373f-49ea-b615-9e07cd3e3e00	e9049605-c5aa-4a38-8946-9ffb862bb34c	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+41df2668-5820-44a3-a291-b3b748327833	2a00c640-373f-49ea-b615-9e07cd3e3e00	f25f1565-4073-4f90-b4c6-c181d299e91a	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+ca8a9441-94b7-4e9a-afa5-83621fac59bd	2a00c640-373f-49ea-b615-9e07cd3e3e00	6899f2c7-c458-40e0-83b9-095c25873814	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+0b9231f1-f65c-40c1-b1bf-131e4e28655b	2a00c640-373f-49ea-b615-9e07cd3e3e00	fe72100f-bc5e-4959-b479-0ad1f262a7e8	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+afdfa0c3-a6d7-4466-b186-2f3da9e544de	2a00c640-373f-49ea-b615-9e07cd3e3e00	e12998bf-cd46-41dd-9b49-fb0712d243a6	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+e498787b-c0e4-42e7-96b0-80cd48844d9c	2a00c640-373f-49ea-b615-9e07cd3e3e00	07535678-18ce-445a-a55a-c6a8167a2c2c	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+7399dcb9-1a33-4ef4-86c3-9b8a184c1381	3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	e5d0837d-3ea5-4a90-8d0a-8327c2106fb7	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+47126f39-88fb-4ed4-b8d2-7f4ffd290cbb	3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	5dc6c8de-96fc-41ee-9089-30c44a569b14	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+fa0e548e-eaba-4458-8608-bfdcdd1951d4	3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	b52af2fa-561b-4fcc-af62-3843a8a0b5d3	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+1e9a8abb-c595-4eb5-a0ed-697a8f6d516b	3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	56d3727e-e0d5-4715-8f55-96ffba45ae6d	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+f2ed1ad6-b89e-4345-b59b-24c877b5279f	3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	90a3f146-5c5f-452b-85f7-afeb7767237c	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+6376ad48-59a9-44c3-b254-935cb1238f38	3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	8823d722-5932-40f3-9a50-4ef25df39ecf	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+3420972c-09ca-4f23-8228-377a2356ec62	3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	1941cbd7-ae59-4e98-a813-bcd16e1f17ed	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+cc80ad27-e9be-4c59-9cfb-63880f2390cb	3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	fc68909b-ee43-4819-8be3-edacf339c4c9	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+37d06992-3bdb-40b5-8aff-972b1c072d19	3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	6899f2c7-c458-40e0-83b9-095c25873814	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+1559eab6-8e04-498e-8ede-fe88e2d6e1e5	3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	fe72100f-bc5e-4959-b479-0ad1f262a7e8	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+c21abadf-8ac0-44b8-8e79-924db2e78d49	3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	e12998bf-cd46-41dd-9b49-fb0712d243a6	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+f0cc29c8-b64b-48fe-a4c8-f222a0fdd29d	f9285df7-8a5f-4207-93d4-1118ef18fba5	fc68909b-ee43-4819-8be3-edacf339c4c9	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+c8bac9c3-7013-44d8-8d70-2c24456eec71	f9285df7-8a5f-4207-93d4-1118ef18fba5	e9049605-c5aa-4a38-8946-9ffb862bb34c	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+f93ff9b9-589e-4735-bd7f-e34b1baf401a	f9285df7-8a5f-4207-93d4-1118ef18fba5	f25f1565-4073-4f90-b4c6-c181d299e91a	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+3c4d4f5c-568e-491b-b3e8-f1c843221056	f9285df7-8a5f-4207-93d4-1118ef18fba5	6899f2c7-c458-40e0-83b9-095c25873814	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+cfc6d597-dbd7-4b98-b3b3-5be4a8242f77	b3e4b511-3f8e-4f55-9193-a49b8fbcbac3	8823d722-5932-40f3-9a50-4ef25df39ecf	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+d1d4cf71-ab9a-4ffa-9eaf-bb32f681a810	b3e4b511-3f8e-4f55-9193-a49b8fbcbac3	e12998bf-cd46-41dd-9b49-fb0712d243a6	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+18027742-99e3-4845-9f3d-0367379660ab	a1a49e52-995d-449a-a70c-a3cf74c9d74d	1941cbd7-ae59-4e98-a813-bcd16e1f17ed	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+945722d2-df94-4236-89b7-72fbba06b1ab	a1a49e52-995d-449a-a70c-a3cf74c9d74d	fc68909b-ee43-4819-8be3-edacf339c4c9	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+2dea0a9c-6e10-48f3-981f-297d666c15e9	a1a49e52-995d-449a-a70c-a3cf74c9d74d	6899f2c7-c458-40e0-83b9-095c25873814	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+\.
+
+
+--
+-- Data for Name: roles; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.roles (id, name, description, store_id, created_at, updated_at) FROM stdin;
+1f10c937-499e-4f04-89c4-e31313e9bcfe	super_admin	Full system access and management.	\N	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+2a00c640-373f-49ea-b615-9e07cd3e3e00	owner	Full store management, restricted to their stores.	\N	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	manager	Daily store operations and employee management, restricted to a store.	\N	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+b3e4b511-3f8e-4f55-9193-a49b8fbcbac3	storekeeper	Inventory and stock management, restricted to a store.	\N	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+a1a49e52-995d-449a-a70c-a3cf74c9d74d	sales_rep	Sales, POS checkout, customer interaction, and transaction processing, restricted to a store.	\N	2025-12-26 14:57:13.859376+01	2025-12-26 14:57:13.859376+01
+\.
+
+
+--
+-- Data for Name: store_users; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.store_users (id, user_id, store_id, created_at, updated_at) FROM stdin;
+3e5c04ea-1d3a-432c-a0a3-10ba3c7a2866	90397069-a3d3-47a3-b5fa-b3c98b0713f9	c101af9d-ff6d-43c1-af33-47c7e7151c3d	2025-12-26 20:36:07.044272+01	2025-12-26 20:36:07.044272+01
+e75a07f3-5297-4c46-893f-fb6fe11631a2	5722005e-8ffc-4897-a76d-f3d854f2bdd1	c101af9d-ff6d-43c1-af33-47c7e7151c3d	2025-12-26 20:38:43.838902+01	2025-12-26 20:38:43.838902+01
+5c2395f0-4965-4a60-bfcd-0e3bf6fc8ca4	7becc976-ec86-4708-9297-0e636ebf9a17	c101af9d-ff6d-43c1-af33-47c7e7151c3d	2025-12-26 20:39:20.215462+01	2025-12-26 20:39:20.215462+01
+\.
+
+
+--
+-- Data for Name: stores; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.stores (id, name, address, logo_url, country_id, city, currency_id, status, created_at, updated_at) FROM stdin;
+c101af9d-ff6d-43c1-af33-47c7e7151c3d	AdeDorcas Nigeria Ltd.	4503 Clifford street	https://res.cloudinary.com/dqxjjwqse/image/upload/v1766777766/stores/c101af9d-ff6d-43c1-af33-47c7e7151c3d/logo/73ebc4cc-9ca8-4561-be05-faed49dbe4e6.jpg	c657d34a-07fa-410d-89eb-c52d64cf7038	Lagos	3bfd36fb-aa71-4658-b93c-46cdce71acab	active	2025-12-26 20:36:07.013041+01	2025-12-26 20:36:07.013041+01
+\.
+
+
+--
+-- Data for Name: sync_logs; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.sync_logs (id, sync_id, device_id, agent_id, payload, status, response, created_at) FROM stdin;
+128a8d43-3aa3-4f43-b0ff-7893d35b213a	1	3938e060-13b2-4633-9867-16d07b00b340	7becc976-ec86-4708-9297-0e636ebf9a17	{"items": [{"id": "11e82ec8-edc7-4e8e-9a9c-c2bae1801fa1", "discount": 0, "quantity": 70, "product_id": "d6fb2159-7e9a-4233-9892-a1806b93fac5", "unit_price": 500, "total_amount": 35000}], "entity": "transaction", "transaction": {"id": "e660e4ac-481f-4f89-a99a-07cf7a970d96", "note": "", "status": "completed", "agent_id": "7becc976-ec86-4708-9297-0e636ebf9a17", "discount": 0, "store_id": "c101af9d-ff6d-43c1-af33-47c7e7151c3d", "device_id": "3938e060-13b2-4633-9867-16d07b00b340", "created_at": "2025-12-31T20:26:19.217Z", "tax_amount": 0, "total_amount": 35000, "customer_name": "", "payment_method": "Cash"}, "sync_version": 1}	success	{"committed_at": "2025-12-31T20:31:46.936Z"}	2025-12-31 21:31:46.936+01
+73814fa5-5285-436d-bbec-ec2cb5323dae	2	3938e060-13b2-4633-9867-16d07b00b340	7becc976-ec86-4708-9297-0e636ebf9a17	{"items": [{"id": "248fb2b5-d0ac-44da-aa36-d6c0a885a7a5", "discount": 0, "quantity": 1, "product_id": "5378c8ce-ad8f-4c27-925a-48a5669b48fa", "unit_price": 500000, "total_amount": 500000}], "entity": "transaction", "transaction": {"id": "b3124f74-f2b5-45eb-b57f-ad5c0ced7308", "note": "", "status": "completed", "agent_id": "7becc976-ec86-4708-9297-0e636ebf9a17", "discount": 0, "store_id": "c101af9d-ff6d-43c1-af33-47c7e7151c3d", "device_id": "3938e060-13b2-4633-9867-16d07b00b340", "created_at": "2025-12-31T21:20:00.899Z", "tax_amount": 0, "total_amount": 500000, "customer_name": "", "payment_method": "Bank Transfer"}, "sync_version": 1}	success	{"committed_at": "2025-12-31T23:43:09.003Z"}	2026-01-01 00:43:09.003+01
+\.
+
+
+--
+-- Data for Name: tokens; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.tokens (id, user_id, token, type, expires_at, created_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: transaction_items; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.transaction_items (id, transaction_id, product_id, quantity, unit_price, discount, total_amount, created_at, updated_at) FROM stdin;
+11e82ec8-edc7-4e8e-9a9c-c2bae1801fa1	e660e4ac-481f-4f89-a99a-07cf7a970d96	d6fb2159-7e9a-4233-9892-a1806b93fac5	70	500.00	0.00	35000.00	2025-12-31 21:26:19.217+01	2025-12-31 21:31:46.936+01
+248fb2b5-d0ac-44da-aa36-d6c0a885a7a5	b3124f74-f2b5-45eb-b57f-ad5c0ced7308	5378c8ce-ad8f-4c27-925a-48a5669b48fa	1	500000.00	0.00	500000.00	2025-12-31 22:20:00.899+01	2026-01-01 00:43:09.003+01
+\.
+
+
+--
+-- Data for Name: transactions; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.transactions (id, store_id, device_id, agent_id, total_amount, discount, tax_amount, payment_method, customer_name, note, status, synced_at, created_at) FROM stdin;
+e660e4ac-481f-4f89-a99a-07cf7a970d96	c101af9d-ff6d-43c1-af33-47c7e7151c3d	3938e060-13b2-4633-9867-16d07b00b340	7becc976-ec86-4708-9297-0e636ebf9a17	35000.00	0.00	0.00	Cash	\N	\N	completed	2025-12-31 21:31:46.936+01	2025-12-31 21:26:19.217+01
+b3124f74-f2b5-45eb-b57f-ad5c0ced7308	c101af9d-ff6d-43c1-af33-47c7e7151c3d	3938e060-13b2-4633-9867-16d07b00b340	7becc976-ec86-4708-9297-0e636ebf9a17	500000.00	0.00	0.00	Bank Transfer	\N	\N	completed	2026-01-01 00:43:09.003+01	2025-12-31 22:20:00.899+01
+\.
+
+
+--
+-- Data for Name: user_permissions; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.user_permissions (id, user_id, permission_id, status, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: user_roles; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.user_roles (id, user_id, role_id, created_at, updated_at) FROM stdin;
+aded88a4-3ff6-43b7-9163-c67040034b50	90397069-a3d3-47a3-b5fa-b3c98b0713f9	2a00c640-373f-49ea-b615-9e07cd3e3e00	2025-12-26 14:57:16.649544+01	2025-12-26 14:57:16.649544+01
+5f30adec-5d77-4c61-980a-5bde61142af0	5722005e-8ffc-4897-a76d-f3d854f2bdd1	3c62d9cf-9f7f-4f4c-ad9b-58c09cbae7f2	2025-12-26 20:38:43.833111+01	2025-12-26 20:38:43.833111+01
+c3976aa1-a443-4eb9-9de0-00cc9932dd29	7becc976-ec86-4708-9297-0e636ebf9a17	a1a49e52-995d-449a-a70c-a3cf74c9d74d	2025-12-26 20:39:20.20849+01	2025-12-26 20:39:20.20849+01
+\.
+
+
+--
+-- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.users (id, full_name, email, phone_number, password_hash, profile_picture, status, created_at, updated_at) FROM stdin;
+90397069-a3d3-47a3-b5fa-b3c98b0713f9	Opeyemi Paul Dada	dadaadeife@gmail.com	08118671802	$2b$10$NDfLv6k3BCl7L7.RP5T36ODg.MJw9/sUjuKEsFlzGa7kG2fUpw.IS	\N	active	2025-12-26 14:57:16.646319+01	2025-12-26 14:57:16.646319+01
+7becc976-ec86-4708-9297-0e636ebf9a17	Sam Reed	samreed@gmail.com	09038473236	$2b$10$gbdSP2F62Dqmy4Qgh8A7G.URk.V92GfeXj4A/PmiYKHDaNM60TjeO	\N	active	2025-12-26 20:39:20.205+01	2025-12-26 20:39:20.205+01
+5722005e-8ffc-4897-a76d-f3d854f2bdd1	Dorcas Dosu	dosudorcas2018@gmail.com	09079860758	$2b$10$Y6eiNYQmnIQnTRJVM7lFcu/LYpdOr8EAaSPUAvi0f4kJ2b82zYjIC	\N	active	2025-12-26 20:38:43.831+01	2025-12-26 20:38:43.831+01
+\.
+
+
+--
+-- Name: pgmigrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.pgmigrations_id_seq', 1, true);
+
+
+--
+-- Name: activity_logs activity_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_logs
+    ADD CONSTRAINT activity_logs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: countries countries_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.countries
+    ADD CONSTRAINT countries_code_key UNIQUE (code);
+
+
+--
+-- Name: countries countries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.countries
+    ADD CONSTRAINT countries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: currencies currencies_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.currencies
+    ADD CONSTRAINT currencies_code_key UNIQUE (code);
+
+
+--
+-- Name: currencies currencies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.currencies
+    ADD CONSTRAINT currencies_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: devices devices_device_identifier_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.devices
+    ADD CONSTRAINT devices_device_identifier_key UNIQUE (device_identifier);
+
+
+--
+-- Name: devices devices_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.devices
+    ADD CONSTRAINT devices_id_key UNIQUE (id);
+
+
+--
+-- Name: files files_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.files
+    ADD CONSTRAINT files_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inventory_logs inventory_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_logs
+    ADD CONSTRAINT inventory_logs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inventory_logs inventory_logs_transaction_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_logs
+    ADD CONSTRAINT inventory_logs_transaction_id_unique UNIQUE (transaction_id);
+
+
+--
+-- Name: inventory inventory_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory
+    ADD CONSTRAINT inventory_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inventory inventory_store_id_product_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory
+    ADD CONSTRAINT inventory_store_id_product_id_unique UNIQUE (store_id, product_id);
+
+
+--
+-- Name: permissions permissions_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permissions
+    ADD CONSTRAINT permissions_name_key UNIQUE (name);
+
+
+--
+-- Name: permissions permissions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permissions
+    ADD CONSTRAINT permissions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: pgmigrations pgmigrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pgmigrations
+    ADD CONSTRAINT pgmigrations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: product_categories product_categories_name_store_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_categories
+    ADD CONSTRAINT product_categories_name_store_id_unique UNIQUE (name, store_id);
+
+
+--
+-- Name: product_categories product_categories_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_categories
+    ADD CONSTRAINT product_categories_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: product_category_links product_category_links_product_id_category_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_category_links
+    ADD CONSTRAINT product_category_links_product_id_category_id_unique UNIQUE (product_id, category_id);
+
+
+--
+-- Name: products products_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.products
+    ADD CONSTRAINT products_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: role_permissions role_permissions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_permissions
+    ADD CONSTRAINT role_permissions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: role_permissions role_permissions_role_id_permission_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_permissions
+    ADD CONSTRAINT role_permissions_role_id_permission_id_unique UNIQUE (role_id, permission_id);
+
+
+--
+-- Name: roles roles_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.roles
+    ADD CONSTRAINT roles_name_key UNIQUE (name);
+
+
+--
+-- Name: roles roles_name_store_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.roles
+    ADD CONSTRAINT roles_name_store_id_unique UNIQUE (name, store_id);
+
+
+--
+-- Name: roles roles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.roles
+    ADD CONSTRAINT roles_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: store_users store_users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.store_users
+    ADD CONSTRAINT store_users_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: store_users store_users_user_id_store_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.store_users
+    ADD CONSTRAINT store_users_user_id_store_id_unique UNIQUE (user_id, store_id);
+
+
+--
+-- Name: stores stores_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stores
+    ADD CONSTRAINT stores_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: sync_logs sync_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sync_logs
+    ADD CONSTRAINT sync_logs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tokens tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tokens
+    ADD CONSTRAINT tokens_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tokens tokens_token_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tokens
+    ADD CONSTRAINT tokens_token_key UNIQUE (token);
+
+
+--
+-- Name: transaction_items transaction_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaction_items
+    ADD CONSTRAINT transaction_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: transactions transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transactions
+    ADD CONSTRAINT transactions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_permissions user_permissions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_permissions
+    ADD CONSTRAINT user_permissions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_permissions user_permissions_user_id_permission_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_permissions
+    ADD CONSTRAINT user_permissions_user_id_permission_id_unique UNIQUE (user_id, permission_id);
+
+
+--
+-- Name: user_roles user_roles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_roles
+    ADD CONSTRAINT user_roles_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_roles user_roles_user_id_role_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_roles
+    ADD CONSTRAINT user_roles_user_id_role_id_unique UNIQUE (user_id, role_id);
+
+
+--
+-- Name: users users_email_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_email_key UNIQUE (email);
+
+
+--
+-- Name: users users_phone_number_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_phone_number_key UNIQUE (phone_number);
+
+
+--
+-- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: activity_logs_created_at_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX activity_logs_created_at_index ON public.activity_logs USING btree (created_at);
+
+
+--
+-- Name: inventory_logs_created_at_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX inventory_logs_created_at_index ON public.inventory_logs USING btree (created_at);
+
+
+--
+-- Name: inventory_logs_inventory_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX inventory_logs_inventory_id_index ON public.inventory_logs USING btree (inventory_id);
+
+
+--
+-- Name: inventory_logs_user_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX inventory_logs_user_id_index ON public.inventory_logs USING btree (user_id);
+
+
+--
+-- Name: inventory_product_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX inventory_product_id_index ON public.inventory USING btree (product_id);
+
+
+--
+-- Name: inventory_store_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX inventory_store_id_index ON public.inventory USING btree (store_id);
+
+
+--
+-- Name: product_category_links_product_id_category_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX product_category_links_product_id_category_id_index ON public.product_category_links USING btree (product_id, category_id);
+
+
+--
+-- Name: products_store_id_selling_price_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX products_store_id_selling_price_index ON public.products USING btree (store_id, selling_price);
+
+
+--
+-- Name: store_users_store_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX store_users_store_id_index ON public.store_users USING btree (store_id);
+
+
+--
+-- Name: store_users_user_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX store_users_user_id_index ON public.store_users USING btree (user_id);
+
+
+--
+-- Name: sync_logs_device_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX sync_logs_device_id_index ON public.sync_logs USING btree (device_id);
+
+
+--
+-- Name: transactions_created_at_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX transactions_created_at_index ON public.transactions USING btree (created_at);
+
+
+--
+-- Name: transactions_store_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX transactions_store_id_index ON public.transactions USING btree (store_id);
+
+
+--
+-- Name: activity_logs activity_logs_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_logs
+    ADD CONSTRAINT activity_logs_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.devices(id) ON DELETE SET NULL;
+
+
+--
+-- Name: activity_logs activity_logs_store_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_logs
+    ADD CONSTRAINT activity_logs_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id);
+
+
+--
+-- Name: activity_logs activity_logs_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_logs
+    ADD CONSTRAINT activity_logs_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: devices devices_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.devices
+    ADD CONSTRAINT devices_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: files files_store_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.files
+    ADD CONSTRAINT files_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id) ON DELETE CASCADE;
+
+
+--
+-- Name: files files_uploaded_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.files
+    ADD CONSTRAINT files_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES public.users(id);
+
+
+--
+-- Name: inventory_logs inventory_logs_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_logs
+    ADD CONSTRAINT inventory_logs_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.devices(id) ON DELETE SET NULL;
+
+
+--
+-- Name: inventory_logs inventory_logs_inventory_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_logs
+    ADD CONSTRAINT inventory_logs_inventory_id_fkey FOREIGN KEY (inventory_id) REFERENCES public.inventory(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inventory_logs inventory_logs_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_logs
+    ADD CONSTRAINT inventory_logs_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: product_categories product_categories_parent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_categories
+    ADD CONSTRAINT product_categories_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES public.product_categories(id) ON DELETE SET NULL;
+
+
+--
+-- Name: product_categories product_categories_store_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_categories
+    ADD CONSTRAINT product_categories_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_category_links product_category_links_category_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_category_links
+    ADD CONSTRAINT product_category_links_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.product_categories(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_category_links product_category_links_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_category_links
+    ADD CONSTRAINT product_category_links_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
+
+
+--
+-- Name: products products_store_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.products
+    ADD CONSTRAINT products_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id) ON DELETE CASCADE;
+
+
+--
+-- Name: role_permissions role_permissions_permission_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_permissions
+    ADD CONSTRAINT role_permissions_permission_id_fkey FOREIGN KEY (permission_id) REFERENCES public.permissions(id) ON DELETE CASCADE;
+
+
+--
+-- Name: role_permissions role_permissions_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_permissions
+    ADD CONSTRAINT role_permissions_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: roles roles_store_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.roles
+    ADD CONSTRAINT roles_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id) ON DELETE CASCADE;
+
+
+--
+-- Name: store_users store_users_store_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.store_users
+    ADD CONSTRAINT store_users_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id) ON DELETE CASCADE;
+
+
+--
+-- Name: store_users store_users_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.store_users
+    ADD CONSTRAINT store_users_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: stores stores_country_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stores
+    ADD CONSTRAINT stores_country_id_fkey FOREIGN KEY (country_id) REFERENCES public.countries(id);
+
+
+--
+-- Name: stores stores_currency_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stores
+    ADD CONSTRAINT stores_currency_id_fkey FOREIGN KEY (currency_id) REFERENCES public.currencies(id);
+
+
+--
+-- Name: sync_logs sync_logs_agent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sync_logs
+    ADD CONSTRAINT sync_logs_agent_id_fkey FOREIGN KEY (agent_id) REFERENCES public.users(id);
+
+
+--
+-- Name: sync_logs sync_logs_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sync_logs
+    ADD CONSTRAINT sync_logs_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.devices(id) ON DELETE SET NULL;
+
+
+--
+-- Name: tokens tokens_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tokens
+    ADD CONSTRAINT tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: transaction_items transaction_items_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaction_items
+    ADD CONSTRAINT transaction_items_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+
+--
+-- Name: transaction_items transaction_items_transaction_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaction_items
+    ADD CONSTRAINT transaction_items_transaction_id_fkey FOREIGN KEY (transaction_id) REFERENCES public.transactions(id) ON DELETE CASCADE;
+
+
+--
+-- Name: transactions transactions_agent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transactions
+    ADD CONSTRAINT transactions_agent_id_fkey FOREIGN KEY (agent_id) REFERENCES public.users(id);
+
+
+--
+-- Name: transactions transactions_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transactions
+    ADD CONSTRAINT transactions_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.devices(id) ON DELETE SET NULL;
+
+
+--
+-- Name: transactions transactions_store_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transactions
+    ADD CONSTRAINT transactions_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id) ON DELETE CASCADE;
+
+
+--
+-- Name: user_permissions user_permissions_permission_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_permissions
+    ADD CONSTRAINT user_permissions_permission_id_fkey FOREIGN KEY (permission_id) REFERENCES public.permissions(id) ON DELETE CASCADE;
+
+
+--
+-- Name: user_permissions user_permissions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_permissions
+    ADD CONSTRAINT user_permissions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: user_roles user_roles_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_roles
+    ADD CONSTRAINT user_roles_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: user_roles user_roles_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_roles
+    ADD CONSTRAINT user_roles_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- PostgreSQL database dump complete
+--
+
